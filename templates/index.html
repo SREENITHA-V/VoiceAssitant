@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Assistant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="assistant-container">
+        <div class="card">
+            <div class="glow-circle"></div>
+            <h1>Assistant</h1>
+            <h2 id="status">Idle</h2>
+            
+            <button id="start" onclick="startListening()">Start Listening</button> 
+        </div>
+
+        <div class="speech-box">
+            <!---<div class="icon"></div>--->
+            <div class="speech-text">
+                <p id="output">Click the button above and say something!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            alert("Your browser does not support Speech Recognition. Please use Chrome or Edge.");
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+
+        function startListening() {
+            document.getElementById('status').innerText = "Listening...";
+            document.getElementById('output').innerText = "Listening to your voice...";
+            recognition.start();
+        }
+
+        recognition.onresult = function(event) {
+            const userSpeech = event.results[0][0].transcript;
+            document.getElementById('status').innerText = "Processing...";
+            document.getElementById('output').innerText = `You said: "${userSpeech}"\n\nSearching the web...`;
+            
+            // Send the spoken text to our Flask Server via POST request
+            fetch('/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: userSpeech })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('status').innerText = "Done!";
+                // Displays the 8-10 lines of descriptive answer text inside the speech box
+                document.getElementById('output').innerText = data.answer;
+                
+                // Speak the server's answer out loud using browser's voice engine
+                speakOutLoud(data.answer);
+            })
+            .catch(err => {
+                document.getElementById('status').innerText = "Error";
+                document.getElementById('output').innerText = "Error contacting server.";
+                console.error(err);
+            });
+        };
+
+        recognition.onerror = function(event) {
+            document.getElementById('status').innerText = "Error";
+            document.getElementById('output').innerText = "Speech recognition error: " + event.error;
+        };
+
+        function speakOutLoud(text) {
+            window.speechSynthesis.cancel(); // Stop any ongoing speech first
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            window.speechSynthesis.speak(utterance);
+        }
+    </script>
+</body>
+</html>

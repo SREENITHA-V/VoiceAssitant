@@ -1,0 +1,5 @@
+speechRecognition
+pyttx3
+pyaudio
+wikipedia
+webbrowser
